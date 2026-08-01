@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VedaAI — Ancient Scripture RAG Assistant</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #070811;
+            --bg-card: rgba(18, 22, 41, 0.7);
+            --bg-card-hover: rgba(28, 34, 61, 0.8);
+            --border-glow: rgba(245, 158, 11, 0.25);
+            --saffron-primary: #f59e0b;
+            --saffron-hover: #d97706;
+            --saffron-glow: rgba(245, 158, 11, 0.4);
+            --indigo-accent: #6366f1;
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+            --text-gold: #fef3c7;
+            --user-bubble: linear-gradient(135deg, #4f46e5, #3b82f6);
+            --bot-bubble: rgba(22, 28, 52, 0.9);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at 50% 0%, #17153b 0%, #070811 75%);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        /* App Layout Container */
+        .app-container {
+            width: 100%;
+            max-width: 1050px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            padding: 1.5rem;
+            gap: 1rem;
+        }
+
+        /* Header Bar */
+        header {
+            background: var(--bg-card);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(245, 158, 11, 0.15);
+            border-radius: 16px;
+            padding: 1rem 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+
+        .header-title-box {
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+        }
+
+        .logo-symbol {
+            font-family: 'Cinzel', serif;
+            font-size: 1.8rem;
+            background: linear-gradient(135deg, #fbbf24, #f59e0b, #ef4444);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 900;
+            text-shadow: 0 0 20px var(--saffron-glow);
+        }
+
+        .app-title h1 {
+            font-family: 'Cinzel', serif;
+            font-size: 1.4rem;
+            letter-spacing: 1px;
+            color: var(--text-gold);
+        }
+
+        .app-title p {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 0.4rem 0.9rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #10b981;
+            box-shadow: 0 0 8px #10b981;
+        }
+
+        .status-dot.offline {
+            background-color: #ef4444;
+            box-shadow: 0 0 8px #ef4444;
+        }
+
+        /* Chat Viewport */
+        .chat-viewport {
+            flex: 1;
+            background: var(--bg-card);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 20px;
+            padding: 1.5rem;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 1.2rem;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.5);
+        }
+
+        .chat-viewport::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .chat-viewport::-webkit-scrollbar-thumb {
+            background: rgba(245, 158, 11, 0.3);
+            border-radius: 3px;
+        }
+
+        /* Message Bubbles */
+        .message-row {
+            display: flex;
+            flex-direction: column;
+            max-width: 85%;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        .message-row.user {
+            align-self: flex-end;
+        }
+
+        .message-row.bot {
+            align-self: flex-start;
+        }
+
+        .sender-name {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-bottom: 0.3rem;
+            margin-left: 0.2rem;
+        }
+
+        .user .sender-name {
+            align-self: flex-end;
+            margin-right: 0.2rem;
+        }
+
+        .bubble {
+            padding: 1rem 1.25rem;
+            border-radius: 16px;
+            line-height: 1.6;
+            font-size: 0.95rem;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+            word-wrap: break-word;
+        }
+
+        .user .bubble {
+            background: var(--user-bubble);
+            color: #ffffff;
+            border-bottom-right-radius: 4px;
+        }
+
+        .bot .bubble {
+            background: var(--bot-bubble);
+            border: 1px solid rgba(245, 158, 11, 0.2);
+            color: var(--text-main);
+            border-bottom-left-radius: 4px;
+        }
+
+        .model-tag {
+            font-size: 0.7rem;
+            display: inline-block;
+            background: rgba(245, 158, 11, 0.15);
+            color: var(--saffron-primary);
+            padding: 0.15rem 0.5rem;
+            border-radius: 6px;
+            margin-top: 0.5rem;
+            border: 1px solid rgba(245, 158, 11, 0.3);
+        }
+
+        /* Citations Section */
+        .sources-container {
+            margin-top: 0.75rem;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            background: rgba(10, 13, 26, 0.6);
+            overflow: hidden;
+        }
+
+        .sources-header {
+            padding: 0.6rem 1rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--saffron-primary);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            background: rgba(245, 158, 11, 0.05);
+            transition: background 0.2s;
+        }
+
+        .sources-header:hover {
+            background: rgba(245, 158, 11, 0.12);
+        }
+
+        .sources-list {
+            padding: 0.8rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.6rem;
+        }
+
+        .source-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 8px;
+            padding: 0.6rem 0.8rem;
+            font-size: 0.82rem;
+        }
+
+        .source-meta {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+            margin-bottom: 0.3rem;
+            flex-wrap: wrap;
+        }
+
+        .badge-source {
+            background: rgba(99, 102, 241, 0.2);
+            color: #818cf8;
+            padding: 0.15rem 0.5rem;
+            border-radius: 4px;
+            font-weight: 600;
+            font-size: 0.75rem;
+        }
+
+        .badge-verse {
+            background: rgba(245, 158, 11, 0.2);
+            color: #fbbf24;
+            padding: 0.15rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+        }
+
+        .badge-score {
+            margin-left: auto;
+            color: #34d399;
+            font-size: 0.72rem;
+            font-weight: 600;
+        }
+
+        .source-text {
+            color: var(--text-muted);
+            font-style: italic;
+            font-size: 0.8rem;
+            line-height: 1.4;
+        }
+
+        /* Suggestion Chips */
+        .suggestions-bar {
+            display: flex;
+            gap: 0.5rem;
+            overflow-x: auto;
+            padding-bottom: 0.2rem;
+        }
+
+        .suggestions-bar::-webkit-scrollbar {
+            display: none;
+        }
+
+        .chip {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(245, 158, 11, 0.2);
+            color: var(--text-gold);
+            padding: 0.4rem 0.9rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .chip:hover {
+            background: rgba(245, 158, 11, 0.2);
+            border-color: var(--saffron-primary);
+            box-shadow: 0 0 10px var(--saffron-glow);
+            transform: translateY(-1px);
+        }
+
+        /* Input Controls */
+        .input-bar {
+            display: flex;
+            gap: 0.8rem;
+            background: var(--bg-card);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(245, 158, 11, 0.2);
+            border-radius: 16px;
+            padding: 0.6rem 0.8rem 0.6rem 1.2rem;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+
+        .input-bar input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: var(--text-main);
+            font-size: 0.95rem;
+            font-family: inherit;
+        }
+
+        .input-bar input::placeholder {
+            color: rgba(156, 163, 175, 0.6);
+        }
+
+        .send-btn {
+            background: linear-gradient(135deg, var(--saffron-primary), var(--saffron-hover));
+            border: none;
+            color: #070811;
+            font-weight: 700;
+            padding: 0.75rem 1.4rem;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            font-family: 'Cinzel', serif;
+            letter-spacing: 0.5px;
+        }
+
+        .send-btn:hover {
+            box-shadow: 0 0 15px var(--saffron-glow);
+            transform: translateY(-1px);
+        }
+
+        .send-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Loading Spinner */
+        .spinner {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border: 2px solid rgba(7, 8, 17, 0.3);
+            border-radius: 50%;
+            border-top-color: #070811;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <!-- Header -->
+        <header>
+            <div class="header-title-box">
+                <span class="logo-symbol">ॐ</span>
+                <div class="app-title">
+                    <h1>VedaAI</h1>
+                    <p>Ancient Scripture RAG Assistant (Vedas, Gita, Upanishads & Puranas)</p>
+                </div>
+            </div>
+            <div class="status-badge" id="statusBadge">
+                <span class="status-dot" id="statusDot"></span>
+                <span id="statusText">Checking index...</span>
+            </div>
+        </header>
+
+        <!-- Chat History Viewport -->
+        <div class="chat-viewport" id="chatViewport">
+            <div class="message-row bot">
+                <span class="sender-name">VedaAI Scholar</span>
+                <div class="bubble">
+                    Namaste 🙏 Welcome to <strong>VedaAI</strong>.<br>
+                    I am trained to answer your questions using retrieval-augmented generation over ancient Indian scriptures.<br><br>
+                    Drop your scripture <code>.txt</code> files into the <code>corpus/</code> directory and ask me anything about <em>Dharma, Karma, Agni, Atman, Yoga, or Shlokas</em>.
+                </div>
+            </div>
+        </div>
+
+        <!-- Suggestion Chips -->
+        <div class="suggestions-bar">
+            <div class="chip" onclick="sendSuggestion('What is the concept of Karma in the Bhagavad Gita?')">📜 What is Karma in Gita?</div>
+            <div class="chip" onclick="sendSuggestion('Who is Agni according to the Rig Veda?')">🔥 Agni in Rig Veda</div>
+            <div class="chip" onclick="sendSuggestion('What do the Upanishads teach about Atman?')">✨ Atman in Upanishads</div>
+            <div class="chip" onclick="sendSuggestion('How to handle force re-indexing of corpus?')">⚙️ Re-indexing info</div>
+        </div>
+
+        <!-- Input Bar -->
+        <form class="input-bar" id="chatForm" onsubmit="handleSend(event)">
+            <input type="text" id="userInput" placeholder="Ask a question about scripture, e.g. 'What is duty without attachment?'..." autocomplete="off">
+            <button type="submit" class="send-btn" id="sendBtn">
+                <span>Ask</span>
+            </button>
+        </form>
+    </div>
+
+    <script>
+        const chatViewport = document.getElementById('chatViewport');
+        const chatForm = document.getElementById('chatForm');
+        const userInput = document.getElementById('userInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const statusBadge = document.getElementById('statusBadge');
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+
+        // Check backend and FAISS index status on startup
+        async function fetchStatus() {
+            try {
+                const res = await fetch('/api/status');
+                const data = await res.json();
+                if (data.indexed_passages > 0) {
+                    statusDot.className = 'status-dot';
+                    statusText.textContent = `${data.indexed_passages} passages indexed (${data.corpus_files_count} files)`;
+                } else if (data.corpus_files_count > 0) {
+                    statusDot.className = 'status-dot offline';
+                    statusText.textContent = `${data.corpus_files_count} files found — run --rebuild`;
+                } else {
+                    statusDot.className = 'status-dot offline';
+                    statusText.textContent = `Corpus empty — add .txt files to /corpus`;
+                }
+            } catch (err) {
+                statusDot.className = 'status-dot offline';
+                statusText.textContent = 'Server offline';
+            }
+        }
+
+        fetchStatus();
+
+        function sendSuggestion(text) {
+            userInput.value = text;
+            handleSend(new Event('submit'));
+        }
+
+        function formatMarkdown(text) {
+            let html = text
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                .replace(/`([^`]+)`/g, '<code>$1</code>')
+                .replace(/\n\n/g, '<br><br>')
+                .replace(/\n/g, '<br>');
+            return html;
+        }
+
+        async function handleSend(e) {
+            e.preventDefault();
+            const message = userInput.value.trim();
+            if (!message) return;
+
+            // Render User Message
+            appendMessage('user', message);
+            userInput.value = '';
+            
+            // Set UI Loading state
+            sendBtn.disabled = true;
+            sendBtn.innerHTML = '<span class="spinner"></span> Thinking...';
+
+            try {
+                const res = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: message })
+                });
+
+                const data = await res.json();
+                if (!res.ok) {
+                    throw new Error(data.detail || 'Failed to fetch response');
+                }
+
+                appendBotResponse(data);
+                fetchStatus();
+            } catch (err) {
+                appendMessage('bot', `⚠️ Error: ${err.message}`);
+            } finally {
+                sendBtn.disabled = false;
+                sendBtn.innerHTML = '<span>Ask</span>';
+            }
+        }
+
+        function appendMessage(sender, text) {
+            const row = document.createElement('div');
+            row.className = `message-row ${sender}`;
+            
+            const name = document.createElement('span');
+            name.className = 'sender-name';
+            name.textContent = sender === 'user' ? 'You' : 'VedaAI Scholar';
+
+            const bubble = document.createElement('div');
+            bubble.className = 'bubble';
+            bubble.innerHTML = formatMarkdown(text);
+
+            row.appendChild(name);
+            row.appendChild(bubble);
+            chatViewport.appendChild(row);
+            chatViewport.scrollTop = chatViewport.scrollHeight;
+        }
+
+        function appendBotResponse(data) {
+            const row = document.createElement('div');
+            row.className = 'message-row bot';
+
+            const name = document.createElement('span');
+            name.className = 'sender-name';
+            name.textContent = 'VedaAI Scholar';
+
+            const bubble = document.createElement('div');
+            bubble.className = 'bubble';
+            bubble.innerHTML = formatMarkdown(data.response);
+
+            if (data.model_used) {
+                const tag = document.createElement('div');
+                tag.className = 'model-tag';
+                tag.textContent = `Generated via: ${data.model_used}`;
+                bubble.appendChild(tag);
+            }
+
+            // Citations Accordion
+            if (data.sources && data.sources.length > 0) {
+                const sourcesContainer = document.createElement('div');
+                sourcesContainer.className = 'sources-container';
+
+                const sourcesHeader = document.createElement('div');
+                sourcesHeader.className = 'sources-header';
+                sourcesHeader.innerHTML = `
+                    <span>📖 Referenced Scripture Passages (${data.sources.length})</span>
+                    <span style="font-size: 0.75rem;">▼ Toggle</span>
+                `;
+
+                const sourcesList = document.createElement('div');
+                sourcesList.className = 'sources-list';
+
+                data.sources.forEach(src => {
+                    const card = document.createElement('div');
+                    card.className = 'source-card';
+
+                    const matchPercent = Math.round(src.score * 100);
+                    card.innerHTML = `
+                        <div class="source-meta">
+                            <span class="badge-source">${src.source}</span>
+                            ${src.verse ? `<span class="badge-verse">${src.verse}</span>` : ''}
+                            <span class="badge-score">Match: ${matchPercent}%</span>
+                        </div>
+                        <div class="source-text">"${src.text}"</div>
+                    `;
+                    sourcesList.appendChild(card);
+                });
+
+                sourcesHeader.onclick = () => {
+                    sourcesList.style.display = sourcesList.style.display === 'none' ? 'flex' : 'none';
+                };
+
+                sourcesContainer.appendChild(sourcesHeader);
+                sourcesContainer.appendChild(sourcesList);
+                bubble.appendChild(sourcesContainer);
+            }
+
+            row.appendChild(name);
+            row.appendChild(bubble);
+            chatViewport.appendChild(row);
+            chatViewport.scrollTop = chatViewport.scrollHeight;
+        }
+    </script>
+</body>
+</html>
